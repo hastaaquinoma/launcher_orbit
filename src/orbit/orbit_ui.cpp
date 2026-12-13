@@ -1013,11 +1013,26 @@ void KeyboardScene::key(uint8_t k, char ch) {
             doneT = 0;
         } else if (c == '\b') {
             if (len > 0) val[--len] = 0;
-        } else if (c == 2) { // SH
+        } else if (c == 1 || c == 2) { // FN / SH: maintained uppercase (caps lock)
+            // Press once to lock uppercase on, again to turn it off. FN is the
+            // key users reach for first (it is what the physical Cardputer
+            // uses as its shift modifier), so both keys do the same thing.
             kbShift = !kbShift;
         } else if (c == ' ' || (c >= 32 && c < 127)) {
             if (len < max) {
-                val[len++] = (kbShift && c >= 'a' && c <= 'z') ? c - 32 : c;
+                char out = c;
+                if (kbShift) {
+                    if (out >= 'a' && out <= 'z') out -= 32;
+                    else {
+                        // Shifted digit row, so passwords can reach !@#$%^&*()
+                        // and friends that have no keys of their own here.
+                        static const char plain[] = "`1234567890-=";
+                        static const char shifted[] = "~!@#$%^&*()_+";
+                        for (int i = 0; plain[i]; i++)
+                            if (plain[i] == out) out = shifted[i];
+                    }
+                }
+                val[len++] = out;
                 val[len] = 0;
                 revealT = 0;
             }
@@ -1125,7 +1140,12 @@ void KeyboardScene::draw(Gfx &g) {
 #endif
     int hy = y + h - 10, hx = x + 8;
 #if defined(ORBIT_ENCODER_INPUT)
-    text(g, F_MICRO, "WHEEL SELECT \xC2\xB7 OK TYPE \xC2\xB7 BACK CANCEL", hx, hy + 1, C(T_dim));
+    text(
+        g, F_MICRO,
+        kbShift ? "WHEEL SELECT \xC2\xB7 OK TYPE \xC2\xB7 BACK CANCEL \xC2\xB7 CAPS ON"
+                : "WHEEL SELECT \xC2\xB7 OK TYPE \xC2\xB7 BACK CANCEL",
+        hx, hy + 1, kbShift ? C(T_acc) : C(T_dim)
+    );
 #else
     hx += keycap(g, "\xE2\x8F\x8E", hx, hy) + 3;
     hx += text(g, F_MICRO, "DONE", hx, hy + 1, C(T_dim)) + 6;
