@@ -219,7 +219,8 @@ void WebModeScene::draw(Gfx &g) {
                *B[2] = {"HTTP://LAUNCHER.LOCAL", apUrl},
                *Cc[2] = {ssid[0] ? "CONNECTED" : "NEEDS WI-FI", "OPEN \xC2\xB7 CH 6"};
     for (int i = 0; i < 2; i++) {
-        const int x = 8 + i * 116, y = 22, w = 108, hh = 88;
+        const int w = (W - 24) / 2;
+        const int x = 8 + i * (w + 8), y = 22, hh = 88;
         bool s = i == sel;
         g.panel(x, y, w, hh, s ? C(T_bg3) : C(T_bg2), s ? C(T_acc) : C(T_line), 3);
         if (s) corners(g, x - 2, y - 2, w + 4, hh + 4, C(T_accL), 3);
@@ -289,11 +290,11 @@ void WebRunScene::draw(Gfx &g) {
     up[i] = 0;
     h.crumb = ap ? "ACCESS POINT" : up;
     header(g, h);
-    const int qx = 10, qy = 20;
+    const int qx = 10 + (W - 240) / 2, qy = 20;
     if (qrOk) drawQR(g, qr, qx, qy, 2, 0x1083, 0xF7BF, clampf(t / 0.6f, 0, 1));
     corners(g, qx - 7, qy - 7, 64, 64, C(T_acc), 4);
     text(g, F_MICRO, "SCAN TO OPEN", qx + 25, qy + 61, C(T_dim), TA(AL_C));
-    const int x = 76;
+    const int x = 76 + (W - 240) / 2;
     text(g, F_MICRO, "OPEN IN A BROWSER", x, 16, C(T_dim));
     text(g, F_ORBIT, ap ? ip : "LAUNCHER.LOCAL", x, 24, C(T_hi), TA(AL_L, 160));
     snprintf(s, sizeof(s), "http://%s", ap ? "launcher.local" : ip);
@@ -313,7 +314,7 @@ void WebRunScene::draw(Gfx &g) {
         text(g, F_BODY, V[k], x + 24, 50 + k * 10, C(T_text), TA(AL_L, 136));
     }
     // beacon
-    const int bx = 222, by = 22;
+    const int bx = W - 18, by = 22;
     g.vline(bx, by, 10, C(T_dim));
     g.fill(bx - 2, by + 10, 5, 2, C(T_dim));
     g.fill(bx - 1, by - 1, 3, 3, ifloor(tt * 3) % 2 ? C(T_acc) : C(T_accL));
@@ -326,8 +327,8 @@ void WebRunScene::draw(Gfx &g) {
     }
     // live strip
     int up_ = ifloor(tt);
-    g.fill(4, 88, 232, 34, C(T_bg2));
-    g.hline(4, 88, 232, C(T_line));
+    g.fill(4, 88, W - 8, FOOT_Y - 91, C(T_bg2));
+    g.hline(4, 88, W - 8, C(T_line));
     bool dot = ifloor(tt * 2) % 2 == 0;
     g.fill(8, 92, 3, 3, dot ? C(T_ok) : C(T_okD));
     text(g, F_MICRO, "LIVE", 14, 92, C(T_ok));
@@ -335,12 +336,12 @@ void WebRunScene::draw(Gfx &g) {
     text(g, F_MICRO, s, 34, 92, C(T_dim));
     uint32_t n = reqCount;
     sprintf(s, "REQ %u", (unsigned)n);
-    text(g, F_MICRO, s, 232, 92, C(T_dim), TA(AL_R));
+    text(g, F_MICRO, s, W - 8, 92, C(T_dim), TA(AL_R));
     int first = n > 3 ? n - 3 : 0;
     for (uint32_t k = first; k < n; k++) {
         float age = now - reqAt[k % 4];
         snprintf(s, sizeof(s), "%s%s", age < 0.3f ? "\xE2\x96\xB6 " : "  ", reqLog[k % 4]);
-        text(g, F_MICRO, s, 8, 101 + (k - first) * 7, age < 0.5f ? C(T_text) : C(T_line2), TA(AL_L, 224));
+        text(g, F_MICRO, s, 8, 101 + (k - first) * 7, age < 0.5f ? C(T_text) : C(T_line2), TA(AL_L, W - 16));
     }
     hints(g, "\xE2\x8F\x8E|STOP SERVER", ap ? "CLIENTS JOIN \"LAUNCHER\"" : "SAME NETWORK ONLY", C(T_line2));
 }
@@ -374,7 +375,8 @@ void UsbScene::draw(Gfx &g) {
     h.title = "USB DRIVE";
     h.crumb = "SD AS MASS STORAGE";
     header(g, h);
-    const int dx = 16, dy = 30, dw = 58, dh = 38;
+    const int ox = (W - 240) / 2; // centre the illustration on wider panels (0 at 240)
+    const int dx = 16 + ox, dy = 30, dw = 58, dh = 38;
     bool mounted = state == S_MOUNTED;
     // the Cardputer with its SD card
     g.fill(dx + 40, dy - 9, 11, 12, C(T_acc));
@@ -400,7 +402,7 @@ void UsbScene::draw(Gfx &g) {
             );
     g.fill(dx + dw - 1, dy + 16, 3, 6, C(T_dim));
     // the computer
-    const int lx = 168, ly = 30;
+    const int lx = 168 + ox, ly = 30;
     g.rrect(lx, ly, 50, 32, C(T_line2), 1);
     g.fill(lx + 2, ly + 2, 46, 28, C(T_bg2));
     g.fill(lx + 2, ly + 2, 46, 5, C(T_bg3));
@@ -417,7 +419,7 @@ void UsbScene::draw(Gfx &g) {
     g.hline(lx - 5, ly + 32, 60, C(T_dim));
     g.fill(lx + 20, ly + 33, 10, 1, C(T_line));
     // the cable
-    const float x0 = dx + dw + 2, y0 = dy + 19, cx = 120, cy = 92, x1 = lx - 5, y1 = ly + 33;
+    const float x0 = dx + dw + 2, y0 = dy + 19, cx = W / 2.0f, cy = 92, x1 = lx - 5, y1 = ly + 33;
     auto P = [&](float u, float &x, float &y) {
         float a_ = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
         x = a_ * x0 + b * cx + c * x1;
@@ -443,24 +445,24 @@ void UsbScene::draw(Gfx &g) {
     uint16_t led = state == S_WAIT    ? (ifloor(tt * 3) % 2 ? C(T_warn) : C(T_bg3))
                    : state == S_EJECT ? C(T_warn)
                                       : (act && ifloor(tt * 14) % 2 ? C(T_okL) : C(T_ok));
-    g.fill(16, 88, 5, 5, led);
-    g.rect(15, 87, 7, 7, C(T_line2));
-    text(g, F_ORBIT, st, 26, 86, state == S_MOUNTED ? C(T_ok) : C(T_hi));
+    g.fill(16 + ox, 88, 5, 5, led);
+    g.rect(15 + ox, 87, 7, 7, C(T_line2));
+    text(g, F_ORBIT, st, 26 + ox, 86, state == S_MOUNTED ? C(T_ok) : C(T_hi));
     text(
         g,
         F_MICRO,
         state == S_WAIT ? "PLUG THE USB-C PORT INTO A COMPUTER" : card,
-        16,
+        16 + ox,
         100,
         C(T_dim),
-        TA(AL_L, 220)
+        TA(AL_L, W - 20)
     );
     fmtSize(a, rd);
     snprintf(s, sizeof(s), "READ %s", a);
-    text(g, F_MICRO, s, 16, 110, act && !writing ? C(T_acc) : C(T_line2));
+    text(g, F_MICRO, s, 16 + ox, 110, act && !writing ? C(T_acc) : C(T_line2));
     fmtSize(a, wr);
     snprintf(s, sizeof(s), "WRITE %s", a);
-    text(g, F_MICRO, s, 84, 110, act && writing ? C(T_sec) : C(T_line2));
+    text(g, F_MICRO, s, 84 + ox, 110, act && writing ? C(T_sec) : C(T_line2));
     hints(g, "\xE2\x8F\x8E|EJECT AND EXIT", "EJECT ON THE COMPUTER FIRST", C(T_line2));
 }
 

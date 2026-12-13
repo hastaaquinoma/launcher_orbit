@@ -54,9 +54,9 @@ void WifiScene::results(float delay) {
 }
 void WifiScene::showList(int sel) {
     state = S_LIST;
-    list.x = 101;
+    list.x = 101 + (W - 240) / 2;
     list.y = HDR_H + 2;
-    list.w = W - 102;
+    list.w = W - 102 - (W - 240) / 2;
     list.h = FOOT_Y - HDR_H - 4;
     list.rowH = 11;
     list.iconW = 10;
@@ -131,7 +131,7 @@ void WifiScene::draw(Gfx &g) {
     }
     header(g, h);
     // radar
-    const int cx = 51, cy = 69, R = 46;
+    const int cx = 51 + (W - 240) / 2, cy = H / 2 + 2, R = 46;
     float sweep = fmodp(tt * 2.4f, TAU);
     g.fillCircle(cx, cy, R, C(T_bg2));
     int ja = g.rowA(cy - R) - cy, jb = g.rowB(cy + R + 1) - cy;
@@ -203,7 +203,7 @@ void WifiScene::draw(Gfx &g) {
         }
     }
     if (state == S_SCAN || state == S_AUTO) {
-        const int x = 106;
+        const int x = 106 + (W - 240) / 2;
         text(g, F_MICRO, state == S_SCAN ? "LISTENING ON 2.4 GHZ" : "AUTO-CONNECT", x, 20, C(T_dim));
         text(g, F_ORBIT, state == S_SCAN ? "SCANNING" : "FOUND", x, 30, state == S_SCAN ? C(T_hi) : C(T_acc));
         int shown[6], ns = 0;
@@ -221,7 +221,7 @@ void WifiScene::draw(Gfx &g) {
             text(
                 g, F_BODY, nt.ssid, x, y, k == ns - 1 && state == S_SCAN ? C(T_acc) : C(T_text), TA(AL_L, 96)
             );
-            wifiBars(g, 228, y + 1, nt.rssi, C(T_dim), C(T_line));
+            wifiBars(g, W - 12, y + 1, nt.rssi, C(T_dim), C(T_line));
         }
         for (int k = 0; k < ns; k++)
             if (state == S_AUTO && shown[k] == autoNet) {
@@ -237,7 +237,7 @@ void WifiScene::draw(Gfx &g) {
         hints(g, "`|CANCEL");
     } else {
         list.draw(g);
-        g.vline(100, HDR_H + 1, FOOT_Y - HDR_H - 1, C(T_line));
+        g.vline(100 + (W - 240) / 2, HDR_H + 1, FOOT_Y - HDR_H - 1, C(T_line));
         s[0] = 0;
         if (list.sel < n) {
             const Net &nt = nets[list.sel];
@@ -266,15 +266,16 @@ void ConnectScene::draw(Gfx &g) {
     h.title = "WI-FI";
     h.crumb = ssid;
     header(g, h);
-    const int y = 58;
-    drawDevice(g, 30, y - 9, state == S_LINKED ? C(T_ok) : C(T_acc));
-    drawRouter(g, 186, y - 3, state == S_BROKEN ? C(T_err) : state == S_LINKED ? C(T_ok) : C(T_acc), tt);
-    const int x0 = 58, x1 = 182;
+    const int y = 58 + (H - 135) / 2;
+    const float sx = W / 240.0f;
+    drawDevice(g, jsround(30 * sx), y - 9, state == S_LINKED ? C(T_ok) : C(T_acc));
+    drawRouter(g, jsround(186 * sx), y - 3, state == S_BROKEN ? C(T_err) : state == S_LINKED ? C(T_ok) : C(T_acc), tt);
+    const int x0 = jsround(58 * sx), x1 = jsround(182 * sx);
     if (state == S_LINKED) {
         g.hline(x0, y, x1 - x0, C(T_ok));
         g.hline(x0, y + 1, x1 - x0, C(T_okD));
     } else if (state == S_BROKEN) {
-        const int mid = 120;
+        const int mid = W / 2;
         g.dline(x0, y, mid - 8, y, C(T_err), 2, 2);
         g.dline(mid + 8, y, x1, y, C(T_line2), 2, 2);
         glyph(g, G_CROSS, mid - 2, y - 2, C(T_err));
@@ -299,8 +300,8 @@ void ConnectScene::draw(Gfx &g) {
         g,
         F_ORBIT,
         title,
-        120,
-        78,
+        W / 2,
+        78 + (H - 135) / 2,
         state == S_LINKED   ? C(T_ok)
         : state == S_BROKEN ? C(T_err)
                             : C(T_hi),
@@ -310,16 +311,16 @@ void ConnectScene::draw(Gfx &g) {
     else if (state == S_BROKEN)
         strcpy(s, failPassword ? "AUTH FAILED \xC2\xB7 4-WAY HANDSHAKE" : "TIMED OUT");
     else strcpy(s, sub);
-    text(g, F_MICRO, s, 120, 92, C(T_dim), TA(AL_C, 230));
+    text(g, F_MICRO, s, W / 2, 92 + (H - 135) / 2, C(T_dim), TA(AL_C, W - 10));
     if (state == S_TRY) {
         int n = tries < 20 ? tries : 20;
         sprintf(s, "TRY %02d/20", n);
-        text(g, F_MICRO, s, 120, 101, C(T_line2), TA(AL_C));
-        segbar(g, 70, 108, 100, 2, n / 20.0f, C(T_line2), -1, C(T_bg3), 4);
+        text(g, F_MICRO, s, W / 2, 101 + (H - 135) / 2, C(T_line2), TA(AL_C));
+        segbar(g, (W - 100) / 2, 108 + (H - 135) / 2, 100, 2, n / 20.0f, C(T_line2), -1, C(T_bg3), 4);
     }
-    text(g, F_MICRO, "LAUNCHER", 42, y + 12, C(T_line2), TA(AL_C));
+    text(g, F_MICRO, "LAUNCHER", jsround(42 * sx), y + 12, C(T_line2), TA(AL_C));
     up[12] = 0;
-    text(g, F_MICRO, up, 198, y + 12, C(T_line2), TA(AL_C));
+    text(g, F_MICRO, up, jsround(198 * sx), y + 12, C(T_line2), TA(AL_C));
     hints(g, state == S_TRY ? "`|CANCEL" : "");
 }
 

@@ -101,12 +101,17 @@ void SettingsScene::draw(Gfx &g) {
     header(g, h);
     list.draw(g);
     const SetItem &it = items[list.sel];
+#if defined(ORBIT_ENCODER_INPUT)
+    // Wheel scrolls (ListView takes LEFT/RIGHT on these boards); push opens/toggles.
+    hints(g, "\xE2\x8F\x8E|OPEN|`|BACK");
+#else
     hints(
         g,
         it.kind == SK_TOGGLE ? "\xE2\x8F\x8E|TOGGLE|\xE2\x97\x80\xE2\x96\xB6|OFF/ON|`|BACK"
         : it.adj             ? "\xE2\x97\x80\xE2\x96\xB6|ADJUST|\xE2\x8F\x8E|OPEN|`|BACK"
                              : "\xE2\x8F\x8E|OPEN|`|BACK"
     );
+#endif
 }
 
 // ── brightness ──────────────────────────────────────────────────────────────
@@ -120,7 +125,7 @@ void BrightnessScene::key(uint8_t k, char) {
 }
 void BrightnessScene::draw(Gfx &g) {
     backdrop(g, 2);
-    const int x = 26, y = 28, w = 188, h = 78;
+    const int x = (W - 188) / 2, y = 28, w = 188, h = 78;
     g.panel(x, y, w, h, C(T_bg2), C(T_line2), 3);
     text(g, F_MICRO, "BRIGHTNESS", x + 8, y + 6, C(T_acc));
     const int cx = x + 26, cy = y + 38;
@@ -221,7 +226,7 @@ void ColorScene::draw(Gfx &g) {
     upper(was, THEME_WAS[sel], 23);
     upper(note, THEME_NOTE[sel], 39);
     snprintf(s, sizeof(s), "REPLACES \"%s\" \xC2\xB7 %s", was, note);
-    text(g, F_MICRO, s, 120, y + h + 4, C(T_text), TA(AL_C));
+    text(g, F_MICRO, s, W / 2, y + h + 4, C(T_text), TA(AL_C));
 }
 
 // ── key binding ─────────────────────────────────────────────────────────────
@@ -249,7 +254,7 @@ void BindScene::update(float dt, bool) {
 }
 void BindScene::draw(Gfx &g) {
     backdrop(g, 2);
-    const int x = 14, y = 20, w = 212, h = 92;
+    const int x = 14, y = 20, w = W - 28, h = 92;
     g.panel(x, y, w, h, C(T_bg2), C(T_acc), 3);
     text(g, F_MICRO, "BIND TO KEY", x + 8, y + 6, C(T_acc));
     text(g, F_BODY, name, x + 8, y + 15, C(T_hi), TA(AL_L, w - 16));
@@ -276,7 +281,7 @@ void BindScene::draw(Gfx &g) {
 void AppScene::begin() {
     list.x = 104;
     list.y = 14;
-    list.w = 134;
+    list.w = W - 106;
     list.h = FOOT_Y - 16;
     list.iconW = 10;
     list.init(&menu, 0);

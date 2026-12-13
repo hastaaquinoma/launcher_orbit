@@ -76,35 +76,36 @@ void BootScene::update(float dt, bool) {
         }
     }
     Mulberry &r = rng;
+    const float ox = (W - 240) / 2.0f; // composition shift on wider panels (0 at 240)
     if (state == S_COUNT || state == S_HOLD || state == S_PICK) {
         if (r.next() < dt * 3) {
-            float x = 70 + r.next() * 3, vx = -4 - r.next() * 6, vy_ = -3 - r.next() * 3,
+            float x = 70 + ox + r.next() * 3, vx = -4 - r.next() * 6, vy_ = -3 - r.next() * 3,
                   mx = 1.6f + r.next();
             emit(P_STEAM, x, 108, vx, vy_, mx, 1);
         }
         if (r.next() < dt * 2) {
             float vx = 4 + r.next() * 6, vy_ = -2 - r.next() * 3, mx = 1.4f + r.next();
-            emit(P_STEAM, 104, 108, vx, vy_, mx, 1);
+            emit(P_STEAM, 104 + ox, 108, vx, vy_, mx, 1);
         }
     }
     if (state == S_LAUNCH) {
         float ny = 104 - lift, rate = st < 0.85f ? 60 : 110;
         for (int i = 0; i < rate * dt; i++) {
-            float x = 86 + (r.next() - .5f) * 6, vx = (r.next() - .5f) * 14, vy_ = 30 + r.next() * 40,
+            float x = 86 + ox + (r.next() - .5f) * 6, vx = (r.next() - .5f) * 14, vy_ = 30 + r.next() * 40,
                   mx = 0.25f + r.next() * 0.3f;
             emit(P_FIRE, x, ny, vx, vy_, mx, 0);
         }
         if (ny > 60)
             for (int i = 0; i < 26 * dt; i++) {
                 float side = r.next() < .5f ? -1 : 1;
-                float x = 86 + side * (4 + r.next() * 6), y = 110 + r.next() * 2,
+                float x = 86 + ox + side * (4 + r.next() * 6), y = 110 + r.next() * 2,
                       vx = side * (25 + r.next() * 45), vy_ = -4 - r.next() * 10, mx = 1.6f + r.next() * 1.2f,
                       s = 2 + r.next() * 2;
                 emit(P_SMOKE, x, y, vx, vy_, mx, s);
             }
         if (lift > 4)
             for (int i = 0; i < 30 * dt; i++) {
-                float x = 86 + (r.next() - .5f) * 4, vx = (r.next() - .5f) * 6, vy_ = 4 + r.next() * 6,
+                float x = 86 + ox + (r.next() - .5f) * 4, vx = (r.next() - .5f) * 6, vy_ = 4 + r.next() * 6,
                       mx = 1.2f + r.next(), s = 1 + r.next() * 1.5f;
                 emit(P_TRAIL, x, ny + 6, vx, vy_, mx, s);
             }
@@ -131,6 +132,7 @@ void BootScene::update(float dt, bool) {
 }
 
 void BootScene::drawScene(Gfx &g, float tt) {
+    const float ox = (W - 240) / 2.0f; // composition shift on wider panels (0 at 240)
     g.clear(C(T_sky0));
     for (int y = 18; y < 112; y++)
         g.dfill(0, y, W, 1, C(T_sky1), jsround(clampf((y - 18) / 60.0f, 0, 1) * 16));
@@ -152,18 +154,18 @@ void BootScene::drawScene(Gfx &g, float tt) {
         {229, 4   }
     };
     for (auto &l : lights)
-        if (fsin(tt * 1.3f + l[1]) > -0.4f) g.px((int)l[0], 109, C(T_city));
+        if (fsin(tt * 1.3f + l[1]) > -0.4f) g.px(jsround(l[0] + ox), 109, C(T_city));
     // ground and perspective lines
     g.fill(0, 112, W, H - 112, C(T_pl0));
     g.hline(0, 112, W, C(T_pl2));
-    for (int k = -6; k <= 8; k++) g.dline(87, 113, 87 + k * 46, H, C(T_pl1), 1, 2);
+    for (int k = -6; k <= 8; k++) g.dline(jsround(87 + ox), 113, jsround(87 + ox + k * 46 * (W / 240.0f)), H, C(T_pl1), 1, 2);
     // floodlights
     static const int fl[2][2] = {
         {26,  1 },
         {120, -1}
     };
     for (auto &f : fl) {
-        int lx = f[0], aim = f[1];
+        int lx = jsround(f[0] + ox), aim = f[1];
         g.vline(lx, 70, 42, C(T_line2));
         g.fill(lx - 1, 68, 3, 2, C(T_hi));
         g.px(lx, 67, C(T_atm));
@@ -175,13 +177,13 @@ void BootScene::drawScene(Gfx &g, float tt) {
         }
     }
     // pad
-    g.fill(62, 106, 50, 4, C(T_line2));
-    g.hline(62, 106, 50, C(T_dim));
-    g.fill(77, 110, 20, 2, C(T_ink));
-    g.fill(64, 110, 3, 2, C(T_line2));
-    g.fill(107, 110, 3, 2, C(T_line2));
+    g.fill(jsround(62 + ox), 106, 50, 4, C(T_line2));
+    g.hline(jsround(62 + ox), 106, 50, C(T_dim));
+    g.fill(jsround(77 + ox), 110, 20, 2, C(T_ink));
+    g.fill(jsround(64 + ox), 110, 3, 2, C(T_line2));
+    g.fill(jsround(107 + ox), 110, 3, 2, C(T_line2));
     // gantry
-    const int gx = 100, top = 44;
+    const int gx = jsround(100 + ox), top = 44;
     for (int y = top; y < 106; y += 6) {
         g.line(gx, y, gx + 9, y + 6, C(T_line2));
         g.line(gx + 9, y, gx, y + 6, C(T_line2));
@@ -238,6 +240,7 @@ void BootScene::drawParts(Gfx &g, uint8_t kind) {
 
 void BootScene::draw(Gfx &g) {
     const float tt = now;
+    const float ox = (W - 240) / 2.0f; // composition shift on wider panels (0 at 240)
     char s[48], sz[12];
     drawScene(g, tt);
     drawParts(g, P_STEAM);
@@ -250,7 +253,7 @@ void BootScene::draw(Gfx &g) {
                 int w = jsround(4 - j * 0.25f + fsin(tt * 50 + j) * 0.8f);
                 if (w < 1) w = 1;
                 g.hline(
-                    86 - w,
+                    jsround(86 + ox) - w,
                     fy + j,
                     2 * w + 1,
                     j < 2            ? C(T_flame0)
@@ -258,9 +261,9 @@ void BootScene::draw(Gfx &g) {
                                      : C(T_flame2)
                 );
             }
-            g.hline(84, fy, 6, C(T_hi));
+            g.hline(jsround(84 + ox), fy, 6, C(T_hi));
         }
-        blit(g, SPR_ROCKET, 78, ry);
+        blit(g, SPR_ROCKET, jsround(78 + ox), ry);
     }
     drawParts(g, P_FIRE);
     drawParts(g, P_SMOKE);
@@ -269,7 +272,7 @@ void BootScene::draw(Gfx &g) {
     snprintf(s, sizeof(s), "V%s \xC2\xB7 GH/BMORCELLI", version);
     text(g, F_MICRO, s, 6, 17, C(T_dim));
     statusCluster(g, W - 3, 2);
-    const int px = 132;
+    const int px = jsround(132 + ox);
     if (state == S_LAUNCH || state == S_DONE) {
         const BootApp &a = apps[app];
         text(g, F_MICRO, st < 0.85f ? "MAIN ENGINE START" : "LIFTOFF", px, 28, C(T_warn));
@@ -336,8 +339,8 @@ void BootScene::draw(Gfx &g) {
     // hints on the ground
     if (app >= 0 && bootToApp) {
         snprintf(s, sizeof(s), "\xE2\x8F\x8E|LAUNCHER|ANY|BOOT NOW|1-%d|PICK APP", napps < 9 ? napps : 9);
-        hintsOver(g, s, 126, -1);
-    } else hintsOver(g, "\xE2\x8F\x8E|LAUNCHER", 126, -1);
+        hintsOver(g, s, H - 9, -1);
+    } else hintsOver(g, "\xE2\x8F\x8E|LAUNCHER", H - 9, -1);
 }
 
 } // namespace orb

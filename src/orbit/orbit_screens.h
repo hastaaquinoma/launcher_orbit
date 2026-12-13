@@ -410,6 +410,9 @@ public:
     uint32_t minO = 0, maxO = 0, start = 0, end = 0, step = 0x10000, minSize = 0x10000;
     uint8_t fam = 0;
     int h = 1; // handle: 0 start, 1 end
+#if defined(ORBIT_ENCODER_INPUT)
+    bool holdMode() const override { return true; } // hold = flip handle
+#endif
     // res: 1 keep, 0 cancel
     void key(uint8_t k, char ch) override;
     void draw(Gfx &g) override;

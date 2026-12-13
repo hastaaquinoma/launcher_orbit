@@ -34,3 +34,15 @@ bool hal_gauge_is_charging() {
     return false;
 #endif
 }
+
+int hal_gauge_get_voltage_mv() {
+#if defined(GAUGE_BQ27220)
+    int mv = gauge.getVolt(VOLT);
+    // A missing gauge (plain T-Embed variant sharing this env) reads back
+    // 0xFFFF over the pulled-up bus; anything outside a 1S Li-ion range is
+    // treated as no measurement.
+    return (mv >= 2500 && mv <= 5000) ? mv : -1;
+#else
+    return -1;
+#endif
+}

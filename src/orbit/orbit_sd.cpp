@@ -220,15 +220,15 @@ void SDScene::draw(Gfx &g) {
     list.x = 0;
     if (off) g.fill(off > 0 ? 0 : W + off, HDR_H, off > 0 ? off : -off, FOOT_Y - HDR_H, C(T_bg));
     if (!nents) {
-        const int cy = 76;
-        blit(g, ICO_SD, 104, cy - 26, PM_DIM);
+        const int cy = H / 2 + 9;
+        blit(g, ICO_SD, W / 2 - 16, cy - 26, PM_DIM);
         text(
             g,
             F_BODY,
             readFailed ? "Can't read this folder"
             : onlyBins ? "No .bin files here"
                        : "This folder is empty",
-            120,
+            W / 2,
             cy + 10,
             C(T_text),
             TA(AL_C)
@@ -238,7 +238,7 @@ void SDScene::draw(Gfx &g) {
             F_MICRO,
             onlyBins ? "SETTINGS \xE2\x80\xBA SEE ALL FILES SHOWS THE REST"
                      : "HOLD \xE2\x8F\x8E ON .. FOR NEW FOLDER OR PASTE",
-            120,
+            W / 2,
             cy + 22,
             C(T_dim),
             TA(AL_C)

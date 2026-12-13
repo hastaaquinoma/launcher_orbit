@@ -287,7 +287,7 @@ void HomeScene::draw(Gfx &g) {
     // shooting star
     float st = fmodp(tt + 3, 11);
     if (st < 0.5f) {
-        float k = st / 0.5f, x0 = 200 - k * 70, y0 = 8 + k * 26;
+        float k = st / 0.5f, x0 = (200 - k * 70) * (W / 240.0f), y0 = 8 + k * 26;
         for (int i = 0; i < 7; i++)
             g.px(
                 jsround(x0 + i * 2),
@@ -297,12 +297,18 @@ void HomeScene::draw(Gfx &g) {
                         : C(T_line2)
             );
     }
-    PlanetP P{120, 320, 220, 176 + fsin(tt * 0.2f) * 4};
+    // Planet geometry scales with the panel (identity at 240x135): centre and
+    // sun across, centre depth and radius with them, so the limb keeps its
+    // place in the frame.
+    PlanetP P{W / 2.0f,
+              320.0f * (H / 135.0f),
+              220.0f * (W / 240.0f),
+              176.0f * (W / 240.0f) + fsin(tt * 0.2f) * 4 * (W / 240.0f)};
     drawPlanet(g, tt, P);
     // flare on the limb
-    int fx = 176 + jsround(fsin(tt * 0.2f) * 4);
-    float ddx = fx + .5f - 120;
-    int fy = jsround(320 - sqrtf(220 * 220 - ddx * ddx)) - 1, fl = 3 + jsround((fsin(tt * 1.7f) + 1) * 2);
+    int fx = jsround(176.0f * (W / 240.0f) + fsin(tt * 0.2f) * 4 * (W / 240.0f));
+    float ddx = fx + .5f - P.cx;
+    int fy = jsround(P.cy - sqrtf(P.R * P.R - ddx * ddx)) - 1, fl = 3 + jsround((fsin(tt * 1.7f) + 1) * 2);
     g.hline(fx - fl * 2, fy, fl * 4 + 1, C(T_atm));
     g.hline(fx - fl, fy, fl * 2 + 1, C(T_hi));
     g.vline(fx, fy - 2, 5, C(T_hi));
@@ -321,7 +327,7 @@ void HomeScene::draw(Gfx &g) {
     // the orbit the modules ride on
     int ph = ifloor(tt * 6);
     for (int x = 0; x < W; x++) {
-        float o = fabsf((x - 120) / 60.0f);
+        float o = fabsf((x - W / 2.0f) / (60.0f * (W / 240.0f)));
         int y = jsround(40 + o * sqrtf(o) * 6.5f);
         int k = (x + ph) % 6;
         if (k == 0) g.px(x, y, C(T_dim));
@@ -351,7 +357,7 @@ void HomeScene::draw(Gfx &g) {
     int bob = settled ? jsround(fsin(tt * 2.4f)) : 0;
     for (int i = 0; i < ns; i++) {
         float a = fabsf(slots[i].o);
-        int x = jsround(120 + slots[i].o * 60 - 16), y = jsround(24 + a * sqrtf(a) * 6.5f);
+        int x = jsround(W / 2.0f + slots[i].o * 60 * (W / 240.0f) - 16), y = jsround(24 + a * sqrtf(a) * 6.5f);
         int mode = a < 0.5f ? PM_FULL : a < 1.6f ? PM_DIM : PM_FAR;
         int yy = y + (mode == PM_FULL ? bob : 0);
         int dx = slots[i].k == sel && denyT < 0.25f ? jsround(fsin(denyT * 60) * 2) : 0;
@@ -362,7 +368,7 @@ void HomeScene::draw(Gfx &g) {
     int r = jsround(11 + (3 - 11) * easeBack(lk));
     bool blink = lockT < 0.3f && ifloor(lockT / 0.06f) % 2 == 1;
     if (!blink) {
-        int bx = 104 - r, by = 24 - r + bob, bw = 32 + 2 * r;
+        int bx = W / 2 - 16 - r, by = 24 - r + bob, bw = 32 + 2 * r;
         corners(g, bx, by, bw, bw, disabled(sel) ? C(T_err) : C(T_acc), 4);
         g.px(bx + bw / 2, by - 2, C(T_accD));
         g.px(bx + bw / 2, by + bw + 1, C(T_accD));
@@ -380,14 +386,14 @@ void HomeScene::draw(Gfx &g) {
         for (int i = 0; title[i]; i++)
             if (title[i] != ' ' && lockT < 0.04f + i * 0.018f) title[i] = GL[ifloor(hash2(i, f30) * 32)];
     }
-    text(g, F_ORBIT, title, 120, 64, C(T_hi), TA(AL_C));
-    text(g, F_BODY, tl.desc, 120, 77, C(T_dim), TA(AL_C));
+    text(g, F_ORBIT, title, W / 2, 64, C(T_hi), TA(AL_C));
+    text(g, F_BODY, tl.desc, W / 2, 77, C(T_dim), TA(AL_C));
     char mt[48];
     uint16_t mc;
     meta(sel, mt, mc);
-    text(g, F_MICRO, mt, 120, 89, mc, TA(AL_C));
+    text(g, F_MICRO, mt, W / 2, 89, mc, TA(AL_C));
     // group dots above the limb
-    int dx = 120 - jsround((n * 4 - 2) / 2.0f);
+    int dx = W / 2 - jsround((n * 4 - 2) / 2.0f);
     for (int k = 0; k < n; k++) {
         uint8_t gr = tiles[k].group;
         if (k > 0 && tiles[k - 1].group != gr) dx += 3;
@@ -398,11 +404,9 @@ void HomeScene::draw(Gfx &g) {
         dx += 4;
     }
     // hints over the night side
-    hintsOver(
-        g, "\xE2\x97\x80\xE2\x96\xB6|MOVE|\xE2\x96\xB2\xE2\x96\xBC|GROUP|\xE2\x8F\x8E|OPEN", 126, T_pl0
-    );
+    hintsOver(g, "\xE2\x97\x80\xE2\x96\xB6|MOVE|\xE2\x96\xB2\xE2\x96\xBC|GROUP|\xE2\x8F\x8E|OPEN", H - 9, T_pl0);
     if (shortcuts && ST.sd) {
-        text(g, F_MICRO, "A-Z SHORTCUTS", W - 4, 127, C(T_dim), TOUT(TA(AL_R), T_pl0));
+        text(g, F_MICRO, "A-Z SHORTCUTS", W - 4, H - 8, C(T_dim), TOUT(TA(AL_R), T_pl0));
     }
 }
 
@@ -413,7 +417,7 @@ void ChargeScene::key(uint8_t k, char) {
 void ChargeScene::draw(Gfx &g) {
     const float tt = t;
     g.clear(0);
-    const int x = 78, y = 40, w = 74, h = 34, pct = ST.battery;
+    const int x = (W - 74) / 2 - 5, y = 40, w = 74, h = 34, pct = ST.battery;
     g.rect(x, y, w, h, C(T_line2));
     g.rect(x + 1, y + 1, w - 2, h - 2, C(T_line));
     g.fill(x + w, y + 11, 4, 12, C(T_line2));
@@ -452,7 +456,7 @@ void ChargeScene::draw(Gfx &g) {
     }
     char s[48];
     sprintf(s, "%d%%", pct);
-    text(g, F_ORBIT, s, 120, y + h + 10, C(T_text), TA(AL_C));
+    text(g, F_ORBIT, s, W / 2, y + h + 10, C(T_text), TA(AL_C));
     if (volts > 0)
         sprintf(
             s,
@@ -462,9 +466,9 @@ void ChargeScene::draw(Gfx &g) {
             (int)(volts * 100) % 100
         );
     else sprintf(s, "%s \xC2\xB7 SCREEN 25%%", ST.charging ? "CHARGING" : "ON BATTERY");
-    text(g, F_MICRO, s, 120, y + h + 24, C(T_dim), TA(AL_C));
-    text(g, F_MICRO, "CPU 80 MHZ", 120, 18, C(T_line2), TA(AL_C));
-    if (ifloor(tt * 0.5f) % 2 == 0) text(g, F_MICRO, "\xE2\x8F\x8E EXIT", 120, 122, C(T_line2), TA(AL_C));
+    text(g, F_MICRO, s, W / 2, y + h + 24, C(T_dim), TA(AL_C));
+    text(g, F_MICRO, "CPU 80 MHZ", W / 2, 18, C(T_line2), TA(AL_C));
+    if (ifloor(tt * 0.5f) % 2 == 0) text(g, F_MICRO, "\xE2\x8F\x8E EXIT", W / 2, H - 13, C(T_line2), TA(AL_C));
 }
 
 // ── power off: the picture collapses like an old CRT ───────────────────────
@@ -504,7 +508,7 @@ void PowerOffScene::draw(Gfx &g) {
         g.hline((W - (ww < 1 ? 1 : ww)) / 2, 67, ww < 1 ? 1 : ww, 0xFFFF);
     } else {
         float f = (t - 0.45f) / 0.45f;
-        if (f < 0.6f) g.px(120, 67, f < 0.3f ? 0xFFFF : 0x8C51);
+        if (f < 0.6f) g.px(W / 2, 67, f < 0.3f ? 0xFFFF : 0x8C51);
     }
 }
 

@@ -944,6 +944,8 @@ void settings_menu() {
             add(I_TIMER, "Boot timer", orb::G_TIMER, orb::SK_VALUE, false, true).val, 20, "%dS", bootTimer + 1
         );
         add(I_DDLB, "Deep sleep opens Launcher", orb::G_POWER, orb::SK_TOGGLE, !DDLB);
+#if !defined(ORBIT_ENCODER_INPUT)
+        // Binding SD files to a-z keys needs a keyboard; encoder boards skip it.
         {
             JsonObject b = ensureKeyBindingObjectInternal();
             snprintf(
@@ -953,6 +955,7 @@ void settings_menu() {
                 (int)b.size()
             );
         }
+#endif
         add(I_NONE, "POWER", 255, orb::SK_SECTION);
         strcpy(add(I_RESTART, "Restart", orb::G_RESET, orb::SK_ACTION).val, "\xE2\x80\xBA");
         strcpy(add(I_OFF, "Turn off", orb::G_POWER, orb::SK_ACTION).val, "\xE2\x80\xBA");

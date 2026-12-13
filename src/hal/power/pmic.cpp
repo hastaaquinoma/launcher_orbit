@@ -7,43 +7,46 @@
 
 static XPowersPPM ppm;
 
-static void applyOperatingPoint(uint16_t input_current_limit_ma) {
+static void applyOperatingPoint(uint16_t input_current_limit_ma, uint16_t charge_current_ma) {
     ppm.setSysPowerDownVoltage(3300);
     ppm.setInputCurrentLimit(input_current_limit_ma);
     ppm.disableCurrentLimitPin();
     ppm.setChargeTargetVoltage(4208);
     ppm.setPrechargeCurr(64);
-    ppm.setChargerConstantCurr(832);
+    ppm.setChargerConstantCurr(charge_current_ma);
     ppm.enableMeasure();
     ppm.disableOTG();
     ppm.enableCharge();
 }
 #endif
 
-bool hal_pmic_init(const DevicePmic &cfg, uint16_t input_current_limit_ma) {
+bool hal_pmic_init(const DevicePmic &cfg, uint16_t input_current_limit_ma, uint16_t charge_current_ma) {
 #if defined(PMIC_BQ25896)
     if (!ppm.init(Wire, cfg.pin_sda, cfg.pin_scl, cfg.address)) return false;
-    applyOperatingPoint(input_current_limit_ma);
+    applyOperatingPoint(input_current_limit_ma, charge_current_ma);
     return true;
 #else
     (void)cfg;
     (void)input_current_limit_ma;
+    (void)charge_current_ma;
     return false;
 #endif
 }
 
 bool hal_pmic_init_via_callbacks(
-    uint8_t address, PmicI2cFptr readReg, PmicI2cFptr writeReg, uint16_t input_current_limit_ma
+    uint8_t address, PmicI2cFptr readReg, PmicI2cFptr writeReg, uint16_t input_current_limit_ma,
+    uint16_t charge_current_ma
 ) {
 #if defined(PMIC_BQ25896)
     if (!ppm.begin(address, readReg, writeReg)) return false;
-    applyOperatingPoint(input_current_limit_ma);
+    applyOperatingPoint(input_current_limit_ma, charge_current_ma);
     return true;
 #else
     (void)address;
     (void)readReg;
     (void)writeReg;
     (void)input_current_limit_ma;
+    (void)charge_current_ma;
     return false;
 #endif
 }

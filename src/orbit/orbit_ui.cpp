@@ -272,11 +272,23 @@ bool ListView::move(int d) {
     return true;
 }
 bool ListView::key(uint8_t k) {
-    if (k == K_UP) {
+    if (k == K_UP
+#if defined(ORBIT_ENCODER_INPUT)
+        // Encoder boards have no up/down keys: Prev/Next (K_LEFT/K_RIGHT from
+        // plat::poll) scroll the list. Scenes check list.key() first, so on
+        // these boards in-place LEFT/RIGHT value editing gives way to the
+        // value's own picker screen, reached with OK.
+        || k == K_LEFT
+#endif
+    ) {
         move(-1);
         return true;
     }
-    if (k == K_DOWN) {
+    if (k == K_DOWN
+#if defined(ORBIT_ENCODER_INPUT)
+        || k == K_RIGHT
+#endif
+    ) {
         move(1);
         return true;
     }
@@ -293,7 +305,7 @@ void ListView::draw(Gfx &g) {
     int n = src->count(), ch = contentH();
     bool hasBar = ch > h;
     int rw = w - (hasBar ? 5 : 0);
-    uint32_t saved = g.saveClip();
+    uint64_t saved = g.saveClip();
     g.clip(x, y, w, h);
     int ry = y - sc;
     for (int i = 0; i < n; i++) {
@@ -368,7 +380,7 @@ void ListView::drawRow(Gfx &g, int i, int ry, int rw, int rh, bool sel_) {
         const int gap = 24, period = lw + gap;
         const float delay = 0.9f;
         int off = selT > delay ? (int)fmodp((selT - delay) * 22, (float)period) : 0;
-        uint32_t saved = g.saveClip();
+        uint64_t saved = g.saveClip();
         // intersect the marquee window with the list clip
         int ax0 = g.cx0, ay0 = g.cy0, ax1 = g.cx1, ay1 = g.cy1;
         g.clip(tx, ry, maxW, rh);
@@ -669,6 +681,7 @@ int modal(Scene &s, uint8_t kind) {
 
 // ── sheet ───────────────────────────────────────────────────────────────────
 void SheetScene::setup(ListSrc *src, const char *title_, const char *sub_, int sel) {
+    pw = W / 2 - 2; // half the panel (118 at 240 wide, as before)
     title = title_ ? title_ : "ACTIONS";
     sub = sub_;
     closing = false;
@@ -962,8 +975,64 @@ void drawKeyMap(Gfx &g, int kx0, int ky, char lit, bool bindMode, const char *bo
 }
 
 // ── text entry ──────────────────────────────────────────────────────────────
+#if defined(ORBIT_ENCODER_INPUT)
+// Encoder boards have no keyboard to echo: the drawn key map becomes the
+// entry method. LEFT/RIGHT walk all 56 keys in reading order, OK presses the
+// selected key (DEL erases, OK key finishes, SH toggles upper case).
+static int kbCount() {
+    int n = 0;
+    for (int r = 0; r < 4; r++) n += (int)strlen(KB_ROWS[r]);
+    return n;
+}
+static char kbAt(int flat) {
+    for (int r = 0; r < 4; r++) {
+        int len = (int)strlen(KB_ROWS[r]);
+        if (flat < len) return KB_ROWS[r][flat];
+        flat -= len;
+    }
+    return ' ';
+}
+#endif
 void KeyboardScene::key(uint8_t k, char ch) {
     if (done) return;
+#if defined(ORBIT_ENCODER_INPUT)
+    if (k == K_LEFT || k == K_RIGHT) {
+        int n = kbCount();
+        kbCur = (kbCur + (k == K_RIGHT ? 1 : n - 1)) % n;
+        lastKey = kbAt(kbCur);
+        lastKeyT = 0;
+        return;
+    }
+    if (k == K_OK) {
+        char c = kbAt(kbCur);
+        lastKey = c;
+        lastKeyT = 0;
+        if (c == '\n') {
+            done = true;
+            ok = 1;
+            doneT = 0;
+        } else if (c == '\b') {
+            if (len > 0) val[--len] = 0;
+        } else if (c == 2) { // SH
+            kbShift = !kbShift;
+        } else if (c == ' ' || (c >= 32 && c < 127)) {
+            if (len < max) {
+                val[len++] = (kbShift && c >= 'a' && c <= 'z') ? c - 32 : c;
+                val[len] = 0;
+                revealT = 0;
+            }
+        }
+        return;
+    }
+    if (k == K_BACK) {
+        lastKey = '`';
+        lastKeyT = 0;
+        done = true;
+        ok = 0;
+        doneT = 0;
+        return;
+    }
+#endif
     if (k == K_CHAR && ch) {
         if (len < max) {
             val[len++] = ch;
@@ -1001,8 +1070,8 @@ void KeyboardScene::update(float dt, bool) {
 void KeyboardScene::draw(Gfx &g) {
     backdrop(g, 2);
     float inE = easeOut(clampf(t / 0.16f, 0, 1));
-    const int x = 10, w = 220, h = 98;
-    int y = ifloor(18 + (1 - inE) * 20 + 0.5f);
+    const int x = (W - 220) / 2, w = 220, h = 98;
+    int y = (H - h) / 2 + ifloor((1 - inE) * 20 + 0.5f);
     g.panel(x, y, w, h, C(T_bg2), C(T_line2), 3);
     int tw = textW(F_MICRO, title) + 10;
     g.panel(x + 6, y - 4, tw, 9, C(T_acc), -1, 2);
@@ -1030,7 +1099,7 @@ void KeyboardScene::draw(Gfx &g) {
     }
     int inner = fw - 10, tx = fx + 5;
     int sw = textW(F_BODY, shown);
-    uint32_t saved = g.saveClip();
+    uint64_t saved = g.saveClip();
     g.clip(fx + 2, fy + 1, fw - 4, fh - 2);
     if (sw > inner - 6) tx -= sw - inner + 6;
     text(g, F_BODY, shown, tx, fy + 4, C(T_hi));
@@ -1049,14 +1118,22 @@ void KeyboardScene::draw(Gfx &g) {
         text(g, F_MICRO, "HIDDEN", fx + fw - textW(F_MICRO, cnt) - 8, fy + fh + 3, C(T_line2), TA(AL_R));
     const int kw = 13;
     int kx0 = x + ifloor((w - 14 * (kw + 1) + 1) / 2.0f + 0.5f);
+#if defined(ORBIT_ENCODER_INPUT)
+    drawKeyMap(g, kx0, y + 44, kbAt(kbCur), false, nullptr); // cursor = selected key, always lit
+#else
     drawKeyMap(g, kx0, y + 44, lastKeyT < 0.35f ? lastKey : 0, false, nullptr);
+#endif
     int hy = y + h - 10, hx = x + 8;
+#if defined(ORBIT_ENCODER_INPUT)
+    text(g, F_MICRO, "WHEEL SELECT \xC2\xB7 OK TYPE \xC2\xB7 BACK CANCEL", hx, hy + 1, C(T_dim));
+#else
     hx += keycap(g, "\xE2\x8F\x8E", hx, hy) + 3;
     hx += text(g, F_MICRO, "DONE", hx, hy + 1, C(T_dim)) + 6;
     hx += keycap(g, "DEL", hx, hy) + 3;
     hx += text(g, F_MICRO, "ERASE", hx, hy + 1, C(T_dim)) + 6;
     hx += keycap(g, "FN+`", hx, hy) + 3;
     text(g, F_MICRO, "CANCEL", hx, hy + 1, C(T_dim));
+#endif
 }
 
 bool askText(const char *title, const char *sub, char *buf, int max, bool mask) {
@@ -1089,7 +1166,7 @@ void StepsScene::add(const char *s) {
 void StepsScene::draw(Gfx &g) {
     backdrop(g, 2);
     int shownN = n - first;
-    const int x = 40, w = 160;
+    const int x = (W - 160) / 2, w = 160;
     int h = 30 + shownN * 10, y = ifloor((H - h) / 2.0f + 0.5f);
     g.panel(x, y, w, h, C(T_bg2), failed ? C(T_err) : C(T_line2), 3);
     text(g, F_MICRO, title, x + 8, y + 6, failed ? C(T_err) : C(T_acc), TA(AL_L, w - 24));
@@ -1110,8 +1187,9 @@ void StepsScene::draw(Gfx &g) {
 // ── ring progress ───────────────────────────────────────────────────────────
 void ArcScene::draw(Gfx &g) {
     backdrop(g, 2);
-    const int cx = 120, cy = 62;
-    g.panel(70, 26, 100, 82, C(T_bg2), C(T_line2), 3);
+    const int py = (H - 82) / 2;
+    const int cx = W / 2, cy = py + 36;
+    g.panel((W - 100) / 2, py, 100, 82, C(T_bg2), C(T_line2), 3);
     g.ring(cx, cy, 17, 22, 0, 1, C(T_line));
     g.ring(cx, cy, 17, 22, 0, p, C(T_acc));
     float tip = p * 6.2831853f;
@@ -1121,12 +1199,12 @@ void ArcScene::draw(Gfx &g) {
     char pct[8];
     sprintf(pct, "%d%%", ifloor(p * 100 + 0.5f));
     text(g, F_BODY, pct, cx, cy - 4, C(T_hi), TA(AL_C));
-    text(g, F_MICRO, title, cx, 90, C(T_acc), TA(AL_C));
+    text(g, F_MICRO, title, cx, py + 64, C(T_acc), TA(AL_C));
     char up[40];
     int i = 0;
     for (; sub[i] && i < 39; i++) up[i] = (sub[i] >= 'a' && sub[i] <= 'z') ? sub[i] - 32 : sub[i];
     up[i] = 0;
-    text(g, F_MICRO, up, cx, 98, C(T_dim), TA(AL_C, 92));
+    text(g, F_MICRO, up, cx, py + 72, C(T_dim), TA(AL_C, 92));
 }
 
 } // namespace orb

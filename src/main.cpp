@@ -353,7 +353,7 @@ void setup() {
         &serialConsoleHandle
     );
 
-#if defined(HAS_KEYBOARD) || defined(USE_CARDKB2)
+#if defined(HAS_KEYBOARD) || defined(USE_CARDKB2) || defined(ORBIT_UI)
     std::vector<LauncherAppMetadata> bootApps = launcherListInstalledApps();
 #endif
 

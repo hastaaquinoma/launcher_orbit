@@ -7,7 +7,7 @@
 
 namespace orb {
 
-constexpr int HDR_H = 11, FOOT_Y = 125;
+constexpr int HDR_H = 11, FOOT_Y = H - 10; // 125 on the Cardputer's 135px panel
 
 // ── platform hooks: the bridge implements them on the device, the test harness on a PC ──
 struct Status {
@@ -230,6 +230,10 @@ public:
     float lastKeyT = 9, revealT = 9, doneT = 0;
     char lastKey = 0;
     int ok = -1;
+#if defined(ORBIT_ENCODER_INPUT)
+    int kbCur = 0;     // flat cursor over KB_ROWS (4 rows x 14 keys)
+    bool kbShift = false;
+#endif
     bool overlay() const override { return true; }
     bool textMode() const override { return true; }
     void key(uint8_t k, char ch) override;

@@ -9,7 +9,14 @@
 
 namespace orb {
 
+// Layout size. Boards whose panel differs from the Cardputer's 240x135 pass
+// -DORBIT_PANEL_W/-DORBIT_PANEL_H (the T-Embed port: 320x170) and the layout
+// formulas throughout src/orbit derive from these instead of literals.
+#if defined(ORBIT_PANEL_W) && defined(ORBIT_PANEL_H)
+constexpr int W = ORBIT_PANEL_W, H = ORBIT_PANEL_H;
+#else
 constexpr int W = 240, H = 135;
+#endif
 
 extern uint16_t PAL[T_COUNT];
 extern uint8_t themeIdx;
@@ -90,15 +97,17 @@ public:
     }
     // clip to a rect (draw coords), inside the base clip
     void clip(int x, int y, int w, int h);
-    // nested clips: save, clip, restore
-    uint32_t saveClip() const {
-        return (uint32_t)cx0 | (uint32_t)cy0 << 8 | (uint32_t)cx1 << 16 | (uint32_t)cy1 << 24;
+    // nested clips: save, clip, restore. 9 bits per coordinate: panels wider
+    // than 255 px exist (T-Embed at 320), 8 bits would truncate cx1/cy1.
+    uint64_t saveClip() const {
+        return (uint64_t)(uint32_t)cx0 | (uint64_t)(uint32_t)cy0 << 9 | (uint64_t)(uint32_t)cx1 << 18 |
+               (uint64_t)(uint32_t)cy1 << 27;
     }
-    void restoreClip(uint32_t v) {
-        cx0 = v & 255;
-        cy0 = (v >> 8) & 255;
-        cx1 = (v >> 16) & 255;
-        cy1 = v >> 24;
+    void restoreClip(uint64_t v) {
+        cx0 = (int)(v & 511);
+        cy0 = (int)((v >> 9) & 511);
+        cx1 = (int)((v >> 18) & 511);
+        cy1 = (int)((v >> 27) & 511);
     }
     void px(int x, int y, uint16_t c);
     void fill(int x, int y, int w, int h, uint16_t c);

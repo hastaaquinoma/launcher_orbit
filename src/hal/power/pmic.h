@@ -3,11 +3,15 @@
 
 #include "../device.h"
 
-bool hal_pmic_init(const DevicePmic &cfg, uint16_t input_current_limit_ma = 3250);
+// charge_current_ma must be a multiple of the BQ25896's 64 mA step (the
+// XPowersLib setter rejects anything else); the default keeps the previous
+// 832 mA operating point for boards that don't pass it.
+bool hal_pmic_init(const DevicePmic &cfg, uint16_t input_current_limit_ma = 3250, uint16_t charge_current_ma = 832);
 
 using PmicI2cFptr = int (*)(uint8_t devAddr, uint8_t regAddr, uint8_t *data, uint8_t len);
 bool hal_pmic_init_via_callbacks(
-    uint8_t address, PmicI2cFptr readReg, PmicI2cFptr writeReg, uint16_t input_current_limit_ma = 3250
+    uint8_t address, PmicI2cFptr readReg, PmicI2cFptr writeReg, uint16_t input_current_limit_ma = 3250,
+    uint16_t charge_current_ma = 832
 );
 
 void hal_pmic_shutdown();

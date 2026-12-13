@@ -612,7 +612,9 @@ String loopSD(bool filePicker) {
                 act[n++] = a;
             };
             add("Install", orb::G_INSTALL, orb::RK_ITEM, A_INSTALL);
+#if !defined(ORBIT_ENCODER_INPUT) // binding to a letter key needs a keyboard
             if (bin) add("Bind to key", orb::G_BIND, orb::RK_ITEM, A_BIND);
+#endif
             add("New folder", orb::G_NEWDIR, orb::RK_ITEM, A_NEWDIR);
             add("Rename", orb::G_PEN, orb::RK_ITEM, A_RENAME);
             add("Copy", orb::G_COPY, orb::RK_ITEM, A_COPY);
@@ -626,7 +628,9 @@ String loopSD(bool filePicker) {
             if (p < 0) continue;
             switch (act[p]) {
                 case A_INSTALL: updateFromSD(full); break; // reboots on success
+#if defined(HAS_KEYBOARD)
                 case A_BIND: bindFileToKeyMenu(full); break;
+#endif
                 case A_NEWDIR:
                     if (createFolder(folder)) orbToast("Folder created");
                     break;

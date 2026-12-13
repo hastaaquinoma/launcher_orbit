@@ -1057,9 +1057,13 @@ static float analogBatMv() {
 #endif
 #if defined(ORBIT_UI)
 // Cell voltage for the charge screen, 0 when the board cannot measure it.
+int hal_gauge_get_voltage_mv(); // hal/power/gauge.cpp
 float launcherBatteryVolts() {
 #ifdef ANALOG_BAT_PIN
     return analogBatMv() / 1000.0f;
+#elif defined(GAUGE_BQ27220)
+    int mv = hal_gauge_get_voltage_mv();
+    return mv > 0 ? mv / 1000.0f : 0;
 #else
     return 0;
 #endif

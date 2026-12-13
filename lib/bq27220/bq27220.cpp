@@ -31,7 +31,9 @@ uint16_t BQ27220::getBatterySt(void) { return readWord(BQ27220_COMMAND_BATTERY_S
 bool BQ27220::getIsCharging(void) {
     uint16_t ret = readWord(BQ27220_COMMAND_BATTERY_ST);
     bat_st.full = ret;
-    return !bat_st.st.DSG;
+    // !DSG also reads true at rest (neither charging nor discharging), which
+    // made the UI claim "charging" on battery. CHGING is the actual signal.
+    return bat_st.st.CHGING;
 }
 
 uint16_t BQ27220::getTimeToEmpty() { return readWord(BQ27220_COMMAND_TTE); }

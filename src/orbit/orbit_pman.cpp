@@ -95,7 +95,7 @@ void PmanScene::draw(Gfx &g) {
         h.rightC = C(T_warn);
     }
     header(g, h);
-    const int bx = 4, bw = 232, by = 15, bh = 9;
+    const int bx = 4, bw = W - 8, by = 15, bh = 9;
     auto sx = [&](uint32_t o) { return bx + jsround((float)o / flash * bw); };
     g.fill(bx, by, bw, bh, C(T_bg2));
     for (int i = sx(0); i < sx(0x10000); i++) // nvs, otadata, phy: not listed, hatched
@@ -145,7 +145,7 @@ void PmanScene::draw(Gfx &g) {
 
 void InfoScene::draw(Gfx &g) {
     backdrop(g, 2);
-    const int x = 30, y = 16, w = 180, h = 102;
+    const int x = (W - 180) / 2, y = (H - 102) / 2, w = 180, h = 102;
     g.panel(x, y, w, h, C(T_bg2), C(T_line2), 3);
     g.fill(x + 3, y + 3, w - 6, 9, C(T_bg3));
     text(g, F_MICRO, title, x + 7, y + 5, C(T_acc));
@@ -158,6 +158,12 @@ void InfoScene::draw(Gfx &g) {
 }
 
 void RangeScene::key(uint8_t k, char) {
+#if defined(ORBIT_ENCODER_INPUT)
+    // The wheel adjusts (LEFT/RIGHT below); holding the push button flips
+    // between the start/end handles.
+    if (k == K_HOLD) h ^= 1;
+    else
+#endif
     if (k == K_UP || k == K_DOWN) h ^= 1;
     else if (k == K_LEFT || k == K_RIGHT) {
         bool up = k == K_RIGHT;
@@ -180,7 +186,7 @@ void RangeScene::draw(Gfx &g) {
     hd.title = "EDIT SIZE";
     hd.crumb = label;
     header(g, hd);
-    const int x0 = 14, w = 212, y = 58;
+    const int x0 = 14, w = W - 28, y = 58;
     auto sx = [&](uint32_t o) { return x0 + jsround((float)(o - minO) / (maxO - minO) * w); };
     hex32(a, start);
     hex32(b, end);
@@ -197,7 +203,7 @@ void RangeScene::draw(Gfx &g) {
     snprintf(s, sizeof(s), "%s (%s)", a, c);
     text(g, F_MICRO, "STEP", 10, 34, C(T_line2));
     text(g, F_MICRO, s, 40, 34, C(T_text));
-    text(g, F_MICRO, h ? "MOVING END" : "MOVING START", 230, 16, C(T_acc), TA(AL_R));
+    text(g, F_MICRO, h ? "MOVING END" : "MOVING START", W - 10, 16, C(T_acc), TA(AL_R));
     g.fill(x0, y, w, 10, C(T_bg2));
     g.rect(x0, y, w, 10, C(T_line2));
     for (int i = x0 + 1; i < x0 + w - 1; i += 2) g.px(i, y + 5, C(T_line));

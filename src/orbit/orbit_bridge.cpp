@@ -6,6 +6,7 @@
 #include "orbit_bridge.h"
 #include "../app_registry.h"
 #include "../display.h"
+#include "../hal/power/gauge.h"
 #include "../idf/idf_wifi.h"
 #include "../idf/launcher_platform.h"
 #include "../massStorage.h"
@@ -74,6 +75,21 @@ void orbSetRotation(uint8_t r) {
     r &= 7;
     panelX0 = xs[r];
     panelY0 = ys[r];
+#if defined(ORBIT_LETTERBOX)
+    // The UI is laid out at W x H; on a larger panel (T-Embed: 320x170
+    // landscape from its 170x320 glass) center it instead of hugging the
+    // corner. Odd rotations swap the glass axes.
+    {
+        int lw = TFT_WIDTH, lh = TFT_HEIGHT;
+        if (r & 1) {
+            int tmp = lw;
+            lw = lh;
+            lh = tmp;
+        }
+        if (lw > W) panelX0 += (lw - W) / 2;
+        if (lh > H) panelY0 += (lh - H) / 2;
+    }
+#endif
     if (!panelUp) return;
     panelOpen();
     panelCmd(ST7789_MADCTL);
@@ -193,6 +209,15 @@ Input poll(bool text, bool hold) {
                 in.ch = ch;
             }
         } else if (sel) in.k = K_OK; // G0 button
+#if defined(ORBIT_ENCODER_INPUT)
+        // No keyboard: the encoder walks the on-screen key grid (LEFT/RIGHT),
+        // the push button (SelPress, above) presses the selected key, and the
+        // back button cancels. KeyboardScene interprets these under the same
+        // macro; the physical-key path above is untouched.
+        else if (nx) in.k = K_RIGHT;
+        else if (pv) in.k = K_LEFT;
+        else if (esc) in.k = K_BACK;
+#endif
         return in;
     }
     if (up) in.k = K_UP;
@@ -238,6 +263,19 @@ void status(Status &s) {
         s.battery = b < 0 ? 0 : b > 100 ? 100 : b;
         s.charging = isCharging();
         s.wifi = launcherWifiIsConnected();
+        // Serial tale of what the UI believes about the battery (transitions
+        // only): lets a bench session verify %/charging/volts over USB-serial
+        // while someone plugs and unplugs the charger.
+        static int lastPct = -2, lastMv = -9999;
+        static bool lastChg = false;
+        int mv = hal_gauge_get_voltage_mv();
+        if (b != lastPct || s.charging != lastChg || (mv > 0 && lastMv > 0 && abs(mv - lastMv) >= 20) ||
+            (mv > 0) != (lastMv > 0)) {
+            launcherConsolePrintf("BAT pct=%d chg=%d mv=%d\n", b, s.charging ? 1 : 0, mv);
+            lastPct = b;
+            lastChg = s.charging;
+            lastMv = mv;
+        }
     }
     s.sd = sdcardMounted;
 }
@@ -1096,7 +1134,13 @@ void orbChargeMode() {
 void orbPowerOff() {
     orbEndTransient();
     PowerOffScene p;
+#if defined(BOARD_HAS_PSRAM)
+    // Full-frame snapshot at this panel size is 100+ KB: PSRAM where fitted.
+    p.snap = (uint16_t *)heap_caps_malloc(W * H * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!p.snap) p.snap = (uint16_t *)heap_caps_malloc(W * H * 2, MALLOC_CAP_8BIT);
+#else
     p.snap = (uint16_t *)heap_caps_malloc(W * H * 2, MALLOC_CAP_8BIT);
+#endif
     push(p, TR_NONE);
     if (p.snap) snapshotBelow(p.snap);
     while (p.res == RUNNING) frame(false);

@@ -18,6 +18,18 @@ void ListScene::setup(ListSrc *src, int sel, int expand) {
     list.init(src, sel);
 }
 void ListScene::key(uint8_t k, char) {
+#if defined(ORBIT_ENCODER_INPUT)
+    // No LEFT/RIGHT paging keys on encoder boards: turning past either end
+    // of the page turns the page instead.
+    if (pages && k == K_RIGHT && list.src && list.sel >= list.src->count() - 1) {
+        res = LS_NEXT;
+        return;
+    }
+    if (pages && k == K_LEFT && list.sel <= 0) {
+        res = LS_PREV;
+        return;
+    }
+#endif
     if (list.key(k)) return;
     if (k == K_BACK) res = LS_BACK;
     else if (pages && k == K_LEFT) res = LS_PREV;
@@ -87,10 +99,11 @@ void FetchScene::draw(Gfx &g) {
     h.crumb = "API.LAUNCHERHUB.NET";
     h.bg = C(T_sky0);
     header(g, h);
-    g.fill(0, 112, W, 13, C(T_pl0));
+    g.fill(0, 112, W, H > 135 ? H - 112 : 13, C(T_pl0));
     g.hline(0, 112, W, C(T_pl2));
-    blit(g, ICO_OTA, 18, 81);
-    int sx = 196 + jsround(fsin(tt * 0.8f) * 3), sy = 28 + jsround(fcos(tt * 0.6f) * 2);
+    const int ox = (W - 240) / 2, oy = (H - 135) / 2;
+    blit(g, ICO_OTA, 18 + ox, 81);
+    int sx = 196 + ox + jsround(fsin(tt * 0.8f) * 3), sy = 28 + jsround(fcos(tt * 0.6f) * 2);
     g.fill(sx - 3, sy - 3, 7, 7, C(T_gold));
     g.rect(sx - 3, sy - 3, 7, 7, C(T_goldD));
     g.px(sx - 1, sy - 1, C(T_goldL));
@@ -103,7 +116,7 @@ void FetchScene::draw(Gfx &g) {
     }
     g.vline(sx, sy + 4, 3, C(T_dim));
     g.px(sx, sy + 7, C(T_acc));
-    const int ax = 40, ay = 88, bx = sx, by = sy + 7;
+    const int ax = 40 + ox, ay = 88, bx = sx, by = sy + 7;
     g.dline(ax, ay, bx, by, C(T_line2), 2, 3, ifloor(tt * 20));
     for (int k = 0; k < 4; k++) {
         float f = fmodp(tt * 0.8f + k / 4.0f, 1);
@@ -116,11 +129,11 @@ void FetchScene::draw(Gfx &g) {
     if (l > 23) l = 23;
     memcpy(first, label, l);
     first[l] = 0;
-    text(g, F_MICRO, "DOWNLINK", 120, 58, C(T_dim), TA(AL_C));
-    text(g, F_ORBIT, first, 120, 66, C(T_hi), TA(AL_C));
-    text(g, F_MICRO, sp ? sp + 1 : "", 120, 80, C(T_acc), TA(AL_C));
-    text(g, F_MICRO, path, 120, 98, C(T_line2), TA(AL_C, 230));
-    spinner(g, 60, 66, C(T_acc));
+    text(g, F_MICRO, "DOWNLINK", W / 2, 58 + oy, C(T_dim), TA(AL_C));
+    text(g, F_ORBIT, first, W / 2, 66 + oy, C(T_hi), TA(AL_C));
+    text(g, F_MICRO, sp ? sp + 1 : "", W / 2, 80 + oy, C(T_acc), TA(AL_C));
+    text(g, F_MICRO, path, W / 2, 98 + oy, C(T_line2), TA(AL_C, W - 10));
+    spinner(g, W / 2 - 60, 66 + oy, C(T_acc));
     hints(g, "", tries, C(T_line2));
 }
 
@@ -166,13 +179,13 @@ void FirmwareScene::draw(Gfx &g) {
     // name + author
     const int x = 54;
     char lines[2][64];
-    int nl = wrapText(F_BODY, name, 180, lines, 2);
+    int nl = wrapText(F_BODY, name, W - x - 6, lines, 2);
     for (int k = 0; k < nl; k++) text(g, F_BODY, lines[k], x, 16 + k * 10, C(T_hi));
     int ay = 16 + nl * 10;
     snprintf(s, sizeof(s), "BY %s", author);
     for (char *p = s; *p; p++)
         if (*p >= 'a' && *p <= 'z') *p -= 32;
-    text(g, F_MICRO, s, x, ay + 1, C(T_dim), TA(AL_L, 180));
+    text(g, F_MICRO, s, x, ay + 1, C(T_dim), TA(AL_L, W - x - 6));
     if (!nv) {
         text(g, F_BODY, "No versions published", x, ay + 14, C(T_text));
         hints(g, "`|BACK");
@@ -183,12 +196,12 @@ void FirmwareScene::draw(Gfx &g) {
     int vy = ay + 12;
     text(g, F_MICRO, "VERSION", x, vy, C(T_line2));
     sprintf(s, "%d/%d", vi + 1, nv);
-    text(g, F_MICRO, s, 236, vy, C(T_line2), TA(AL_R));
+    text(g, F_MICRO, s, W - 4, vy, C(T_line2), TA(AL_R));
     int slide = jsround((1 - easeOut(clampf(vt / 0.16f, 0, 1))) * 8 * dir);
     bool pressL = vt < 0.15f && dir < 0, pressR = vt < 0.15f && dir > 0;
     int vw = textW(F_ORBIT, v.v);
     text(g, F_ORBIT, "<", x, vy + 9, pressL ? C(T_accL) : C(T_line2));
-    uint32_t saved = g.saveClip();
+    uint64_t saved = g.saveClip();
     g.clip(x + 9, vy + 7, vw + 8, 12);
     text(g, F_ORBIT, v.v, x + 11 + slide, vy + 9, C(T_acc));
     g.restoreClip(saved);
@@ -210,11 +223,11 @@ void FirmwareScene::draw(Gfx &g) {
             x + 44,
             dy + k * 9,
             k == 2 && onDevice[0] ? C(T_sec) : C(T_text),
-            TA(AL_L, 236 - x - 44)
+            TA(AL_L, W - 4 - x - 44)
         );
     }
     // version timeline, oldest left
-    const int ty = 113, tx0 = x, tx1 = 232;
+    const int ty = 113, tx0 = x, tx1 = W - 8;
     g.hline(tx0, ty, tx1 - tx0, C(T_line));
     for (int k = 0; k < nv; k++) {
         int vx = jsround(tx1 + (tx0 - tx1) * (nv == 1 ? 0 : (float)k / (nv - 1)));

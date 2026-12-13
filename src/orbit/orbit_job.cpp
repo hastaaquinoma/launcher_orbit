@@ -83,7 +83,11 @@ uint32_t JobScene::flashAddr() const {
     return (st[si].ofs + bytes) & ~0xfffu;
 }
 void JobScene::curve(float u, float &x, float &y) const {
-    const float x0 = 14, y0 = 112, cx = 18, cy = 40, x1 = 86, y1 = 26;
+    // Control points ride on the trajectory window (3,14,W/2-30,H-27); at
+    // 240x135 this is exactly the original 14/112, 18/40, 86/26.
+    const float sx = (W / 2 - 30) / 90.0f, sy = (H - 27) / 108.0f;
+    const float x0 = 3 + 11 * sx, y0 = 14 + 98 * sy, cx = 3 + 15 * sx, cy = 14 + 26 * sy, x1 = 3 + 83 * sx,
+                y1 = 14 + 12 * sy;
     float a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
     x = a * x0 + b * cx + c * x1;
     y = a * y0 + b * cy + c * y1;
@@ -136,15 +140,18 @@ void JobScene::draw(Gfx &g) {
     h.crumbMax = 100;
     header(g, h);
     // left: trajectory window
-    const int wx = 3, wy = 14, ww = 90, wh = 108;
+    const int wx = 3, wy = 14, ww = W / 2 - 30, wh = H - 27;
     g.fill(wx, wy, ww, wh, C(T_sky0));
     g.rect(wx, wy, ww, wh, C(T_line));
-    uint32_t saved = g.saveClip();
+    uint64_t saved = g.saveClip();
     g.clip(wx + 1, wy + 1, ww - 2, wh - 2);
     for (int y = wy; y < wy + wh; y++)
         g.dfill(wx, y, ww, 1, C(T_sky1), jsround(clampf((float)(y - wy) / wh, 0, 1) * 14));
     drawStarsIn(g, wx, wy, ww, wh);
-    drawPlanet(g, tt, PlanetP{18, 250, 132, 70});
+    drawPlanet(
+        g, tt,
+        PlanetP{3 + 15 * (ww / 90.0f), 14 + 236 * (wh / 108.0f), 132 * (ww / 90.0f), 3 + 67 * (ww / 90.0f)}
+    );
     for (int y = wy + 6; y < wy + wh - 4; y += 6) g.hline(wx + 2, y, 2, C(T_line2));
     for (int i = 0; i <= 60; i++) {
         float u = i / 60.0f, x, y;
@@ -175,7 +182,7 @@ void JobScene::draw(Gfx &g) {
     text(g, F_MICRO, s, wx + 4, wy + 3, C(T_dim));
     g.restoreClip(saved);
     // right: numbers
-    const int rx = 100;
+    const int rx = wx + ww + 7;
     if (finished) {
         text(
             g,
@@ -193,11 +200,11 @@ void JobScene::draw(Gfx &g) {
         int w = text(g, F_ORBIT, s, rx, 14, C(T_hi), T_BIG);
         text(g, F_ORBIT, "%", rx + w + 3, 23, C(T_dim));
         if (si < nst) {
-            text(g, F_MICRO, st[si].label, 236, 15, C(T_acc), TA(AL_R));
+            text(g, F_MICRO, st[si].label, W - 4, 15, C(T_acc), TA(AL_R));
             fmtSize(a, (uint32_t)(sp * st[si].size + 0.5f));
             fmtSize(b, st[si].size);
             snprintf(s, sizeof(s), "%s/%s", a, b);
-            text(g, F_MICRO, s, 236, 23, C(T_dim), TA(AL_R));
+            text(g, F_MICRO, s, W - 4, 23, C(T_dim), TA(AL_R));
         }
     }
     // stage checklist (the last seven)
@@ -211,10 +218,10 @@ void JobScene::draw(Gfx &g) {
             if (ifloor(tt * 4) % 2 == 0) glyph(g, G_PLAY, rx + 1, y, C(T_acc));
         } else g.px(rx + 2, y + 2, C(T_line2));
         text(g, F_MICRO, st[i].label, rx + 8, y, doneS ? C(T_text) : cur ? C(T_hi) : C(T_line2));
-        if (cur) miniBar(g, 200, y + 1, 36, sp, false);
+        if (cur) miniBar(g, W - 40, y + 1, 36, sp, false);
         else {
             if (!doneS) fmtSize(a, st[i].size);
-            text(g, F_MICRO, doneS ? "OK" : a, 236, y, doneS ? C(T_ok) : C(T_line2), TA(AL_R));
+            text(g, F_MICRO, doneS ? "OK" : a, W - 4, y, doneS ? C(T_ok) : C(T_line2), TA(AL_R));
         }
         y += 9;
     }
@@ -223,28 +230,28 @@ void JobScene::draw(Gfx &g) {
         float rem = (1 - P) * total();
         int eta = speed > 0 ? jsround(rem / speed) : 0;
         sprintf(s, "%d KB/S", jsround(speed / 1024));
-        text(g, F_MICRO, s, rx, 112, C(T_dim));
+        text(g, F_MICRO, s, rx, FOOT_Y - 13, C(T_dim));
         sprintf(s, "ETA %d:%02d", eta / 60, eta % 60);
-        text(g, F_MICRO, s, 168, 112, C(T_dim), TA(AL_C));
+        text(g, F_MICRO, s, jsround(rx + (W - 4 - rx) / 2.0f), FOOT_Y - 13, C(T_dim), TA(AL_C));
         uint32_t ad = flashAddr();
         if (ad) {
             s[0] = '@';
             hex32(s + 1, ad);
-            text(g, F_MICRO, s, 236, 112, C(T_line2), TA(AL_R));
+            text(g, F_MICRO, s, W - 4, FOOT_Y - 13, C(T_line2), TA(AL_R));
         }
     } else {
-        text(g, F_BODY, doneLine, rx, 108, C(T_text), TA(AL_L, 136));
+        text(g, F_BODY, doneLine, rx, FOOT_Y - 17, C(T_text), TA(AL_L, W - 4 - rx));
         if (doneWait > 0) {
             int left = (int)doneWait - ifloor(doneT);
             sprintf(s, "IN %d \xC2\xB7 ANY KEY NOW", left > 0 ? left : 0);
-            text(g, F_MICRO, s, rx, 118, C(T_dim));
-        } else text(g, F_MICRO, doneSub, rx, 118, C(T_dim));
+            text(g, F_MICRO, s, rx, FOOT_Y - 7, C(T_dim));
+        } else text(g, F_MICRO, doneSub, rx, FOOT_Y - 7, C(T_dim));
     }
     // bottom: overall progress
     g.hline(0, FOOT_Y, W, C(T_line));
-    segbar(g, 4, 128, 150, 4, P, finished ? (failed ? C(T_err) : C(T_ok)) : C(T_acc));
+    segbar(g, 4, H - 7, 150, 4, P, finished ? (failed ? C(T_err) : C(T_ok)) : C(T_acc));
     if (!finished) {
-        if (ifloor(tt * 1.5f) % 2 == 0) text(g, F_MICRO, "KEEP POWER ON", 236, 128, C(T_warn), TA(AL_R));
+        if (ifloor(tt * 1.5f) % 2 == 0) text(g, F_MICRO, "KEEP POWER ON", W - 4, H - 7, C(T_warn), TA(AL_R));
     } else
         text(
             g,
@@ -252,8 +259,8 @@ void JobScene::draw(Gfx &g) {
             failed     ? "NOTHING BOOTS CHANGED"
             : download ? "DONE"
                        : "BOOT SLOT SET",
-            236,
-            128,
+            W - 4,
+            H - 7,
             failed ? C(T_err) : C(T_ok),
             TA(AL_R)
         );
